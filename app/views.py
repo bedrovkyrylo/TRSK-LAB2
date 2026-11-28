@@ -176,5 +176,33 @@ def delete_record(record_id):
         return error_response("not_found", f"Record {record_id} not found", 404)
     return "", 204
 
+@app.route("/record", methods=["GET"])
+def get_records():
+    """Повертає записи, відфільтровані за user_id та/або category_id."""
+    if "user_id" not in request.args and "category_id" not in request.args:
+        return error_response(
+            "invalid_request",
+            "At least one query parameter ('user_id' or 'category_id') "
+            "is required for filtration",
+            400,
+        )
+
+    filters = {}
+    for name in ("user_id", "category_id"):
+        if name in request.args:
+            try:
+                filters[name] = int(request.args[name])
+            except ValueError:
+                return error_response(
+                    "invalid_request", f"Query parameter '{name}' must be an integer", 400
+                )
+
+    result = [
+        record
+        for record in records.all()
+        if all(record[key] == value for key, value in filters.items())
+    ]
+    return jsonify(result), 200
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=8080)
