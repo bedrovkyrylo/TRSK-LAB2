@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from flask import Flask, jsonify, request
 
-from app.storage import categories, users
+from app.storage import categories, records, users
 
 app = Flask(__name__)
 
@@ -14,6 +14,15 @@ def utc_now_iso() -> str:
 def error_response(error, message, status):
     """Єдиний формат JSON-помилки для всього API."""
     return jsonify({"error": error, "message": message}), status
+
+def is_int(value):
+    """True для цілого числа (bool у Python теж int, його відкидаємо)."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def is_number(value):
+    """True для числа (ціле або з крапкою), але не для bool."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 @app.route("/healthz/live", methods=["GET"])
 def liveness_check():
@@ -108,6 +117,63 @@ def delete_category(category_id):
         return error_response(
             "not_found", f"Category {category_id} not found", 404
         )
+    return "", 204
+
+@app.route("/record", methods=["POST"])
+def create_record():
+    """Створює запис про витрату."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return error_response(
+            "invalid_request", "Request body must be a JSON object", 400
+        )
+
+    user_id = data.get("user_id")
+    category_id = data.get("category_id")
+    amount = data.get("amount")
+
+    if not is_int(user_id) or not is_int(category_id):
+        return error_response(
+            "invalid_request",
+            "Fields 'user_id' and 'category_id' are required integers",
+            400,
+        )
+    if not is_number(amount):
+        return error_response(
+            "invalid_request",
+            "Field 'amount' is required and must be a number",
+            400,
+        )
+    if users.get(user_id) is None:
+        return error_response("not_found", f"User {user_id} not found", 404)
+    if categories.get(category_id) is None:
+        return error_response(
+            "not_found", f"Category {category_id} not found", 404
+        )
+
+    record = records.create({
+        "user_id": user_id,
+        "category_id": category_id,
+        "created_at": utc_now_iso(),
+        "amount": amount,
+    })
+    return jsonify(record), 201
+
+
+@app.route("/record/<int:record_id>", methods=["GET"])
+def get_record(record_id):
+    """Повертає запис за id."""
+    record = records.get(record_id)
+    if record is None:
+        return error_response("not_found", f"Record {record_id} not found", 404)
+    return jsonify(record), 200
+
+
+@app.route("/record/<int:record_id>", methods=["DELETE"])
+def delete_record(record_id):
+    """Видаляє запис за id."""
+    if not records.delete(record_id):
+        return error_response("not_found", f"Record {record_id} not found", 404)
     return "", 204
 
 if __name__ == "__main__":
