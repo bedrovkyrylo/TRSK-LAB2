@@ -27,7 +27,6 @@ def liveness_check():
 @app.route("/healthz/ready", methods=["GET"])
 def readiness_check():
     """Readiness: застосунок готовий приймати трафік."""
-    # На етапі Лабораторної №1 підключення до БД відсутнє
     return jsonify({
         "status": "ready",
         "database": "not_connected_yet",
@@ -47,6 +46,26 @@ def get_user(user_id):
     if user is None:
         return error_response("not_found", f"User {user_id} not found", 404)
     return jsonify(user), 200
+
+@app.route("/user", methods=["POST"])
+def create_user():
+    """Створює нового користувача з тіла запиту."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return error_response(
+            "invalid_request", "Request body must be a JSON object", 400
+        )
+
+    name = data.get("name")
+    if not isinstance(name, str) or not name.strip():
+        return error_response(
+            "invalid_request",
+            "Field 'name' is required and must be a non-empty string",
+            400,
+        )
+
+    user = users.create({"name": name.strip()})
+    return jsonify(user), 201
 
 
 if __name__ == "__main__":
