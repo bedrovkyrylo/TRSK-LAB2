@@ -67,6 +67,12 @@ def create_user():
     user = users.create({"name": name.strip()})
     return jsonify(user), 201
 
+@app.route("/user/<int:user_id>", methods=["DELETE"])
+def delete_user(user_id):
+    """Видаляє користувача за id."""
+    if not users.delete(user_id):
+        return error_response("not_found", f"User {user_id} not found", 404)
+    return "", 204
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=8080)
